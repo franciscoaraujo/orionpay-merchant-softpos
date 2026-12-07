@@ -162,7 +162,7 @@ suspend fun sendTransactionRaw_(
         aip = payload.optString("aip").takeIf { it.isNotEmpty() },
         tvr = payload.optString("tvr").takeIf { it.isNotEmpty() },
         unpredictableNumber = payload.optString("unpredictableNumber").takeIf { it.isNotEmpty() },
-        pinData = payload.optString("pinData").takeIf { it.isNotEmpty() },
+        pinData = payload.optString("pinBlock").takeIf { it.isNotEmpty() },
         stan = payload.optString("stan").takeIf { it.isNotEmpty() },
         
         cid = payload.optString("cid").takeIf { it.isNotEmpty() },

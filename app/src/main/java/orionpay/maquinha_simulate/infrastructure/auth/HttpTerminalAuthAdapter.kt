@@ -62,8 +62,11 @@ class HttpTerminalAuthAdapter(
             val token = json.optString("token", null) ?: json.optString("accessToken", null)
             Log.d("ORION_AUTH", "Token obtido com sucesso")
             token
+        } catch (e: java.net.ConnectException) {
+            Log.e("ORION_AUTH", "Falha de Conexão: O servidor em ${ApiConfig.LOGIN_URL} não respondeu. Verifique se o IP ${ApiConfig.API_HOST} está correto e se o backend está rodando e acessível na porta ${ApiConfig.API_PORT}")
+            null
         } catch (e: java.net.SocketTimeoutException) {
-            Log.e("ORION_AUTH", "Timeout ao conectar em ${ApiConfig.BASE_URL}. Verifique se o IP ${ApiConfig.API_HOST} está correto e se o servidor está rodando.")
+            Log.e("ORION_AUTH", "Timeout ao conectar em ${ApiConfig.BASE_URL}. Rede instável ou IP incorreto.")
             null
         } catch (e: Exception) {
             Log.e("ORION_AUTH", "Erro ao autenticar: ${e.message}", e)

@@ -54,7 +54,7 @@ fun TransactionScreen(
     var txResult        by remember { mutableStateOf<TxResult?>(null) }
     var pinData         by remember { mutableStateOf("") }
     var merchantId      by remember { mutableStateOf(ApiConfig.MERCHANT_ID) }
-    var terminalSn      by remember { mutableStateOf("POS-ORION-992") }
+    var terminalSn      by remember { mutableStateOf("POS-ATACADO-01") }
     var extRef          by remember { mutableStateOf("PEDIDO-${System.currentTimeMillis() % 100000}") }
 
     // ── IDEMPOTÊNCIA ────────────────────────────────────────────────────────
@@ -149,8 +149,8 @@ fun TransactionScreen(
             cardData  = card
             nfcError  = false
             nfcStatus = "Cartão lido! ${card.brand} — ${maskPan(card.panRaw)}"
-            // Solicita senha apenas se valor > R$ 200,00
-            step = if (amountDouble > 200.0) 6 else 4
+            // Solicita senha apenas se valor >= R$ 200,00
+            step = if (amountDouble >= 200.0) 6 else 4
         }
         NfcDataBus.onCardError = { msg -> nfcError = true; nfcStatus = msg }
         onDispose { NfcDataBus.onCardRead = null; NfcDataBus.onCardError = null }
@@ -219,7 +219,7 @@ fun TransactionScreen(
                         product  = selectedProduct,
                         status   = nfcStatus,
                         hasError = nfcError,
-                        onNext   = { step = if (amountDouble > 200.0) 6 else 4 }
+                        onNext   = { step = if (amountDouble >= 200.0) 6 else 4 }
                     )
                 }
 

@@ -120,7 +120,7 @@ class ReadEmvReader {
                 panRaw = panRaw,
                 expiry = findTag(allTlvs, "5F24")?.value?.toHex()?.let { formatExpiry(it) } ?: "",
                 cvv2 = "",
-                entryMode = "CHIP",
+                entryMode = "CONTACTLESS",
                 cryptogram = cryptogram,
                 atc = atc,
                 iad = findTag(allTlvs, "9F10")?.value?.toHex() ?: "",

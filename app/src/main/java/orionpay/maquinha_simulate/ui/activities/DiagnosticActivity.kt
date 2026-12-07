@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -76,9 +77,9 @@ fun DiagnosticScreen(onBack: () -> Unit) {
     var expiry     by remember { mutableStateOf("11/29") }
     var cvv        by remember { mutableStateOf("123") }
     var cardBrand  by remember { mutableStateOf("MASTERCARD") }
-    var entryMode  by remember { mutableStateOf("CHIP") }
+    var entryMode  by remember { mutableStateOf("CONTACTLESS") }
     var extRef     by remember { mutableStateOf("PEDIDO-TESTE-001") }
-    var terminalSn by remember { mutableStateOf("POS-ORION-992") }
+    var terminalSn by remember { mutableStateOf("POS-ATACADO-01") }
     var pin        by remember { mutableStateOf("") }
     var stan       by remember { mutableStateOf("000001") }
 
@@ -236,6 +237,25 @@ fun DiagnosticScreen(onBack: () -> Unit) {
                     }
                     Spacer(Modifier.height(8.dp))
                     DiagRow("PIN (opcional)", pin, { pin = it }, KeyboardType.Number)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Entry Mode", color = OrionTextLight, fontSize = 11.sp)
+                    Spacer(Modifier.height(4.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("CONTACTLESS", "CHIP", "MANUAL").forEach { mode ->
+                            val selected = entryMode == mode
+                            Surface(
+                                onClick = { entryMode = mode },
+                                modifier = Modifier.weight(1f).height(36.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (selected) OrionBlue else Color(0xFFF1F5F9),
+                                border = if (selected) null else BorderStroke(1.dp, Color(0xFFE2E8F0))
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(mode, color = if (selected) Color.White else OrionText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                     DiagRow("STAN (Campo 11)", stan, { stan = it }, KeyboardType.Number)
                     Spacer(Modifier.height(8.dp))

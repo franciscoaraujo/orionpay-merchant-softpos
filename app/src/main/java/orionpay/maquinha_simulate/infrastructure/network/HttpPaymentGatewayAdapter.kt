@@ -63,9 +63,14 @@ class HttpPaymentGatewayAdapter(
                 put("amount", BigDecimal(tx.amount).setScale(2, RoundingMode.HALF_UP))
                 put("productType", tx.productType.apiKey)
                 put("installments", "1") 
-                put("terminalSn", tx.terminalSn.ifBlank { "POS-ORION-992" })
+                put("terminalSn", tx.terminalSn.ifBlank { "POS-ATACADO-01" })
                 put("externalReference", tx.externalReference)
-                put("entryMode", if (tx.entryMode == "CHIP") "CHIP_PIN" else tx.entryMode)
+                // Ajusta EntryMode: Se houver PIN capturado, adicionamos o sufixo _PIN.
+                val finalEntryMode = when {
+                    !tx.pinData.isNullOrBlank() && (tx.entryMode == "CHIP" || tx.entryMode == "CONTACTLESS") -> "${tx.entryMode}_PIN"
+                    else -> tx.entryMode
+                }
+                put("entryMode", finalEntryMode)
                 put("transactionDate", cleanDate)
                 put("currencyCode", "986")
                 put("countryCode", "076")
@@ -76,7 +81,7 @@ class HttpPaymentGatewayAdapter(
                 put("expiryDate", expiry)
                 put("cardBrand", tx.cardBrand.ifBlank { "VISA" }) 
                 put("cardHolderName", tx.cardHolderName.ifBlank { "CLIENTE EMV" })
-                put("cvv", tx.cvv.ifBlank { "000" })
+                put("cvv", tx.cvv.ifBlank { "" })
 
                 // Campos EMV (Capturados do NFC) - Enviados apenas se existirem
                 tx.applicationCryptogram?.let { put("applicationCryptogram", it) }
@@ -144,10 +149,24 @@ class HttpPaymentGatewayAdapter(
             }
 
             val json = JSONObject(resp)
+            
+            // Busca o código de resposta ISO (comum em APIs de pagamento)
+            val isoCode = json.optString("responseCode").takeIf { it.isNotBlank() } 
+                ?: json.optString("authorizationResponseCode").takeIf { it.isNotBlank() }
+            
+            val rawMessage = json.optString("message") ?: json.optString("error") ?: ""
+            
+            // Traduz para mensagem amigável se houver código ISO, caso contrário usa a mensagem original
+            val friendlyMessage = if (isoCode != null) {
+                orionpay.maquinha_simulate.utils.IsoErrorTranslator.translate(isoCode)
+            } else {
+                rawMessage.ifBlank { "Erro $code" }
+            }
+
             if (code in 200..299) {
                 TransactionResultDomain(
                     state = TxState.SUCCESS,
-                    message = json.optString("message", "Aprovado"),
+                    message = if (isoCode == "00" || isoCode == null) "Aprovado" else friendlyMessage,
                     authCode = json.optString("authorizationCode") ?: json.optString("authCode") ?: "OK",
                     nsu = json.optString("nsu") ?: json.optString("nsuHost") ?: "001",
                     transactionId = json.optString("id") ?: json.optString("transactionId") ?: "",
@@ -156,7 +175,7 @@ class HttpPaymentGatewayAdapter(
             } else {
                 TransactionResultDomain(
                     state = TxState.ERROR,
-                    message = json.optString("message") ?: json.optString("error") ?: "Erro $code",
+                    message = friendlyMessage,
                     rawJson = resp
                 )
             }

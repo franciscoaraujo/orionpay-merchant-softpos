@@ -23,7 +23,7 @@ data class TransactionUiState(
     // merchantId é preenchido pela camada atual (TransactionScreen/MainActivity),
     // aqui mantemos apenas um default vazio para evitar dependência de constante privada.
     val merchantId: String = "",
-    val terminalSn: String = "POS-ORION-992",
+    val terminalSn: String = "POS-ATACADO-01",
     val externalReference: String = "",
     val idempotencyKey: String = "",
     val isSubmitting: Boolean = false
