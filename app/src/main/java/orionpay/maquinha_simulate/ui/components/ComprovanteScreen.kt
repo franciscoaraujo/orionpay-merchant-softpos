@@ -237,7 +237,7 @@ fun ComprovanteScreen(data: ComprovanteData, onClose: () -> Unit, onBackToHome: 
                     )
                 ) {
                     if (sending) {
-                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        OrionButtonSpinner(size = 18.dp)
                         Spacer(Modifier.width(8.dp))
                         Text("Enviando...", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Color.White)
                     } else {

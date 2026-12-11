@@ -36,21 +36,23 @@ import androidx.compose.material.icons.filled.CheckCircle
 // ─── Componente: tecla do teclado numérico estilo OrionPay ─────────
 
 @Composable
-fun RowScope.NumPadKey(key: String, onTap: () -> Unit) {
+fun RowScope.NumPadKey(key: String, label: String? = null, onTap: () -> Unit) {
     val isBs  = key == "⌫"
     val isDot = key == "."
     val isCheck = key == "check"
-    val scope    = rememberCoroutineScope()
 
     Box(
         Modifier
             .weight(1f)
             .height(64.dp)
+            .clip(RoundedCornerShape(50))
             .background(if (isCheck) OrionSuccess.copy(alpha = 0.1f) else Color.Transparent)
             .clickable { onTap() },
         contentAlignment = Alignment.Center
     ) {
-        if (isBs) {
+        if (label != null) {
+            Text(label, color = OrionTextLight, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        } else if (isBs) {
             Icon(Icons.Default.Backspace, null, tint = OrionTextLight, modifier = Modifier.size(24.dp))
         } else if (key == "check") {
             Icon(Icons.Default.CheckCircle, null, tint = OrionSuccess.copy(alpha = 0.6f), modifier = Modifier.size(28.dp))

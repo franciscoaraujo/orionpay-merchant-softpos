@@ -55,23 +55,16 @@ import androidx.compose.material.icons.automirrored.filled.HelpOutline
 
 @Composable
 fun StepProcessing(amount: String) {
+    // Carregamento de tela cheia no padrão do app: marca em órbita no centro sobre o marinho
     Column(
-        Modifier.fillMaxSize().background(OrionBlue),
+        Modifier.fillMaxSize().background(OrionNavyDeep),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Toolbar style
-        Row(
-            Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = OrionWhite, modifier = Modifier.size(24.dp))
-            Spacer(Modifier.weight(1f))
-            Text("OrionPay", color = OrionWhite, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.weight(1f))
-            Icon(Icons.AutoMirrored.Filled.HelpOutline, null, tint = OrionWhite, modifier = Modifier.size(24.dp))
-        }
+        Spacer(Modifier.weight(1f))
 
-        Spacer(Modifier.height(32.dp))
+        OrionOrbitLoader(size = 150.dp)
+
+        Spacer(Modifier.height(28.dp))
         Text(
             "Processando pagamento...",
             color = OrionWhite,
@@ -79,36 +72,29 @@ fun StepProcessing(amount: String) {
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Não afaste o celular nem feche o app",
+            color = OrionWhite.copy(alpha = 0.55f),
+            fontSize = 13.sp,
+            textAlign = TextAlign.Center
+        )
 
         Spacer(Modifier.weight(1f))
 
-        // Multi-color Spinner placeholder
-        Box(contentAlignment = Alignment.Center) {
-            // Animating spinner (simplified for now with a circular indicator)
-            CircularProgressIndicator(
-                modifier = Modifier.size(80.dp),
-                color = OrionWhite,
-                strokeWidth = 6.dp,
-                strokeCap = StrokeCap.Round
-            )
-        }
-
-        Spacer(Modifier.weight(1f))
-
-        // Rodapé com valor estilo OrionPay
+        // Rodapé com o valor
         Surface(
             Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             color = OrionWhite
         ) {
             Column(
                 Modifier.padding(horizontal = 24.dp, vertical = 24.dp).padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("Valor no débito", color = OrionTextLight, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                Text(amount.replace("R$", "").trim(), color = OrionBlue, fontSize = 36.sp, fontWeight = FontWeight.Bold)
-                Text("BRL", color = OrionTextLight, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("Valor da venda", color = OrionTextLight, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
+                Text(amount, color = OrionNavy, fontSize = 36.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

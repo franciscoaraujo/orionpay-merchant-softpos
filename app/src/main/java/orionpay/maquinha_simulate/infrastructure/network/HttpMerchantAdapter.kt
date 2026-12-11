@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import orionpay.maquinha_simulate.domain.model.TxStatus
 import orionpay.maquinha_simulate.config.ApiConfig
 import orionpay.maquinha_simulate.domain.model.*
 import orionpay.maquinha_simulate.domain.port.MerchantPort
@@ -115,7 +116,7 @@ class HttpMerchantAdapter(
                         netAmount = obj.optDouble("netAmount", 0.0),
                         date = obj.optString("createdAt", "Data desconhecida"),
                         status = status,
-                        isSuccess = listOf("PAID", "AUTHORIZED", "CONFIRMED", "CAPTURED").contains(status.uppercase()),
+                        isSuccess = TxStatus.isApproved(status),
                         lastFour = lastFour,
                         authCode = obj.optString("authCode", ""),
                         productType = obj.optString("productType", ""),
@@ -147,7 +148,7 @@ class HttpMerchantAdapter(
                     netAmount = obj.optDouble("netAmount", 0.0),
                     date = obj.optString("createdAt", "Data desconhecida"),
                     status = status,
-                    isSuccess = listOf("PAID", "AUTHORIZED", "CONFIRMED", "CAPTURED").contains(status.uppercase()),
+                    isSuccess = TxStatus.isApproved(status),
                     lastFour = lastFour,
                     authCode = obj.optString("authCode", ""),
                     productType = obj.optString("productType", ""),

@@ -51,37 +51,11 @@ fun MerchantTerminalsScreen(onBack: () -> Unit) {
             .fillMaxSize()
             .background(OrionBackground)
     ) {
-        Surface(
-            color = OrionBlue,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 48.dp, bottom = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = OrionWhite)
-                }
-                Text(
-                    "Meus Terminais",
-                    color = OrionWhite,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(onClick = { /* Adicionar */ }) {
-                    Icon(Icons.Default.Add, null, tint = OrionWhite)
-                }
-            }
-        }
+        orionpay.maquinha_simulate.ui.components.HeroHeader(title = "Meus terminais", onBack = onBack)
+        Spacer(Modifier.height(12.dp))
 
         if (isLoading) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = OrionBlue)
-            }
+            orionpay.maquinha_simulate.ui.components.OrionInlineLoading("Carregando terminais...")
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),

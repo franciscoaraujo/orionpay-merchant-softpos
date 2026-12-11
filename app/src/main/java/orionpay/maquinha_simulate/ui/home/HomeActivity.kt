@@ -1,35 +1,45 @@
 package orionpay.maquinha_simulate.ui.home
 
 import android.content.Intent
+import android.nfc.NfcAdapter
 import android.os.Bundle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import orionpay.maquinha_simulate.OrionPayTheme
 import orionpay.maquinha_simulate.domain.enums.ProductType
-import orionpay.maquinha_simulate.ui.components.OrionHeader
+import orionpay.maquinha_simulate.domain.model.MerchantDomain
+import orionpay.maquinha_simulate.domain.model.MerchantSummaryDomain
+import orionpay.maquinha_simulate.infrastructure.auth.HttpTerminalAuthAdapter
+import orionpay.maquinha_simulate.infrastructure.network.HttpMerchantAdapter
+import orionpay.maquinha_simulate.ui.components.*
+import orionpay.maquinha_simulate.ui.merchant.MerchantDashboard
+import orionpay.maquinha_simulate.ui.merchant.MerchantSettingsScreen
+import orionpay.maquinha_simulate.ui.merchant.MerchantTransactionsScreen
 import orionpay.maquinha_simulate.ui.theme.*
 import orionpay.maquinha_simulate.ui.transaction.TransactionActivity
+import java.text.NumberFormat
+import java.util.Locale
 
 class HomeActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,195 +60,202 @@ class HomeActivity : FragmentActivity() {
     }
 }
 
+private val tabs = listOf(
+    BottomItem("Vender", Icons.Outlined.Storefront),
+    BottomItem("Histórico", Icons.AutoMirrored.Filled.ReceiptLong),
+    BottomItem("Gestão", Icons.Outlined.Insights),
+    BottomItem("Ajustes", Icons.Outlined.Settings)
+)
+
 @Composable
 fun MainHomeScreen(onOptionClick: (ProductType) -> Unit) {
-    var selectedItem by remember { mutableIntStateOf(0) }
-    val items = listOf("Vender", "Histórico", "Gestão", "Ajustes")
-    val icons = listOf(Icons.Default.Storefront, Icons.Default.History, Icons.Default.BarChart, Icons.Default.Settings)
-    val selectedIcons = listOf(Icons.Filled.Storefront, Icons.Filled.History, Icons.Filled.BarChart, Icons.Filled.Settings)
+    var selectedItem by rememberSaveable { mutableIntStateOf(0) }
 
-    Scaffold(
-        bottomBar = {
-            NavigationBar(
-                containerColor = OrionWhite,
-                tonalElevation = 8.dp
-            ) {
-                items.forEachIndexed { index, item ->
-                    NavigationBarItem(
-                        icon = { Icon(if (selectedItem == index) selectedIcons[index] else icons[index], contentDescription = item) },
-                        label = { Text(item) },
-                        selected = selectedItem == index,
-                        onClick = { selectedItem = index },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = OrionBlue,
-                            selectedTextColor = OrionBlue,
-                            unselectedIconColor = OrionTextLight,
-                            unselectedTextColor = OrionTextLight,
-                            indicatorColor = OrionBlue.copy(alpha = 0.1f)
-                        )
-                    )
+    // Voltar numa aba que não é a de vender leva para a de vender (em vez de fechar o app)
+    BackHandler(enabled = selectedItem != 0) { selectedItem = 0 }
+
+    // Carregamento de página a cada troca de aba, sobre a tela inteira (barra inferior inclusive)
+    OrionPageHost(pageKey = selectedItem) {
+        Scaffold(
+            containerColor = OrionBackground,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            bottomBar = { OrionBottomBar(tabs, selectedItem) { selectedItem = it } }
+        ) { innerPadding ->
+            Box(Modifier.padding(innerPadding).fillMaxSize()) {
+                when (selectedItem) {
+                    0 -> HomeScreen(onOptionClick, onOpenHistory = { selectedItem = 1 })
+                    1 -> MerchantTransactionsScreen(onBack = null)
+                    2 -> MerchantDashboard()
+                    else -> MerchantSettingsScreen(onBack = null)
                 }
-            }
-        }
-    ) { innerPadding ->
-        Box(Modifier.padding(innerPadding)) {
-            when (selectedItem) {
-                0 -> HomeScreen(onOptionClick)
-                2 -> orionpay.maquinha_simulate.ui.merchant.MerchantDashboard()
-                else -> PlaceholderScreen(items[selectedItem])
             }
         }
     }
 }
 
 @Composable
-fun HomeScreen(onOptionClick: (ProductType) -> Unit) {
-    var showInstallments by remember { mutableStateOf(false) }
+fun HomeScreen(onOptionClick: (ProductType) -> Unit, onOpenHistory: () -> Unit = {}) {
+    val context = LocalContext.current
+    val nfcOn = remember { NfcAdapter.getDefaultAdapter(context)?.isEnabled == true }
 
-    Box(Modifier.fillMaxSize().background(OrionBackground)) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-        ) {
-            OrionHeader(
-                showBack = showInstallments,
-                onBack = { showInstallments = false }
+    var summary by remember { mutableStateOf<MerchantSummaryDomain?>(null) }
+    var merchant by remember { mutableStateOf<MerchantDomain?>(null) }
+    var showBalance by rememberSaveable { mutableStateOf(true) }
+    var showInstallments by rememberSaveable { mutableStateOf(false) }
+    var installment by remember { mutableStateOf(ProductType.CREDIT_2X) }
+
+    LaunchedEffect(Unit) {
+        val token = HttpTerminalAuthAdapter().login() ?: return@LaunchedEffect
+        val adapter = HttpMerchantAdapter()
+        summary = adapter.getSummary(token)
+        merchant = adapter.getMerchantMe(token)
+    }
+
+    BackHandler(enabled = showInstallments) { showInstallments = false }
+
+    val brl = remember { NumberFormat.getCurrencyInstance(Locale("pt", "BR")) }
+    val firstName = merchant?.name?.trim()?.split(" ")?.firstOrNull()?.lowercase()
+        ?.replaceFirstChar { it.titlecase() }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(OrionBackground)
+            .verticalScroll(rememberScrollState())
+    ) {
+        // Cabeçalho herói + ações circulares sobrepostas à borda inferior
+        Box {
+            HeroHeader(
+                eyebrow = if (firstName != null) "Olá, $firstName" else "Olá",
+                title = "O que vamos\nvender hoje?",
+                bottomSpace = 64.dp,
+                actions = {
+                    RoundIconAction(Icons.Outlined.History, "Histórico", onClick = onOpenHistory)
+                    RoundIconAction(Icons.Outlined.Notifications, "Notificações")
+                }
+            ) {
+                Spacer(Modifier.height(20.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Saldo disponível", color = OrionWhite.copy(alpha = 0.65f), fontSize = 13.sp)
+                        Text(
+                            when {
+                                !showBalance -> "R$ ••••••"
+                                summary == null -> "R$ —"
+                                else -> brl.format(summary!!.availableBalance)
+                            },
+                            color = OrionWhite,
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    RoundIconAction(
+                        if (showBalance) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                        if (showBalance) "Ocultar saldo" else "Mostrar saldo",
+                        onClick = { showBalance = !showBalance }
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HeroChip(
+                        if (showBalance && summary != null) "A receber ${brl.format(summary!!.toReceive)}" else "A receber",
+                        icon = Icons.Outlined.Schedule
+                    )
+                    HeroChip(
+                        if (nfcOn) "NFC ativo" else "NFC desligado",
+                        dot = if (nfcOn) OrionEmerald else OrionWarning
+                    )
+                }
+            }
+            Row(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .offset(y = 44.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                CircleAction(Icons.Outlined.CreditCard, "Crédito") { onOptionClick(ProductType.CREDIT_AVISTA) }
+                CircleAction(Icons.Outlined.AccountBalance, "Débito") { onOptionClick(ProductType.DEBIT) }
+                CircleAction(Icons.Outlined.QrCode2, "Pix") { onOptionClick(ProductType.PIX) }
+                CircleAction(
+                    Icons.Outlined.CalendarMonth,
+                    "Parcelado",
+                    highlighted = showInstallments
+                ) { showInstallments = !showInstallments }
+            }
+        }
+
+        Spacer(Modifier.height(72.dp))
+
+        Column(Modifier.padding(horizontal = 20.dp)) {
+            AnimatedVisibility(visible = showInstallments) {
+                Column {
+                    SectionLabel("Parcelamento no crédito")
+                    val options = listOf(ProductType.CREDIT_2X, ProductType.CREDIT_3X, ProductType.CREDIT_6X, ProductType.CREDIT_12X)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        options.forEach { p ->
+                            ChoicePill(
+                                p.label.removePrefix("Crédito ").trim(),
+                                selected = installment == p,
+                                modifier = Modifier.weight(1f)
+                            ) { installment = p }
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    PillButton(
+                        "Cobrar em ${installment.label.removePrefix("Crédito ").trim()}",
+                        onClick = { onOptionClick(installment) },
+                        trailingIcon = Icons.AutoMirrored.Filled.ArrowForward
+                    )
+                    Spacer(Modifier.height(28.dp))
+                }
+            }
+
+            PillButton(
+                "Nova venda no crédito",
+                onClick = { onOptionClick(ProductType.CREDIT_AVISTA) },
+                container = OrionNavy,
+                trailingIcon = Icons.AutoMirrored.Filled.ArrowForward
             )
 
-            Column(Modifier.padding(horizontal = 24.dp)) {
-                Spacer(Modifier.height(24.dp))
-                
-                if (!showInstallments) {
-                    Text(
-                        "O que vamos vender hoje?",
-                        color = OrionText, fontSize = 22.sp, fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        "Selecione uma opção de recebimento",
-                        color = OrionTextLight, fontSize = 14.sp
-                    )
+            Spacer(Modifier.height(28.dp))
+            SectionLabel("Para você")
 
-                    Spacer(Modifier.height(32.dp))
-
-                    MenuButton(
-                        title = "Crédito à Vista",
-                        subtitle = "Pagamento único",
-                        icon = Icons.Default.CreditCard,
-                        onClick = { onOptionClick(ProductType.CREDIT_AVISTA) }
-                    )
-
-                    Spacer(Modifier.height(16.dp))
-
-                    MenuButton(
-                        title = "Crédito Parcelado",
-                        subtitle = "Venda em até 12x",
-                        icon = Icons.Default.Payments,
-                        onClick = { showInstallments = true }
-                    )
-
-                    Spacer(Modifier.height(16.dp))
-
-                    MenuButton(
-                        title = "Débito",
-                        subtitle = "Pagamento instantâneo",
-                        icon = Icons.Default.AccountBalance,
-                        onClick = { onOptionClick(ProductType.DEBIT) }
-                    )
-
-                    Spacer(Modifier.height(16.dp))
-
-                    MenuButton(
-                        title = "Pix",
-                        subtitle = "Receba via QR Code",
-                        icon = Icons.Default.Bolt,
-                        onClick = { onOptionClick(ProductType.PIX) }
-                    )
-                } else {
-                    Text(
-                        "Escolha o parcelamento",
-                        color = OrionText, fontSize = 22.sp, fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        "Selecione a quantidade de parcelas",
-                        color = OrionTextLight, fontSize = 14.sp
-                    )
-
-                    Spacer(Modifier.height(32.dp))
-
-                    val installments = listOf(
-                        ProductType.CREDIT_2X,
-                        ProductType.CREDIT_3X,
-                        ProductType.CREDIT_6X,
-                        ProductType.CREDIT_12X
-                    )
-
-                    installments.forEach { product ->
-                        MenuButton(
-                            title = product.label,
-                            subtitle = "Parcelamento no crédito",
-                            icon = Icons.Default.AddCard,
-                            onClick = { onOptionClick(product) }
-                        )
-                        Spacer(Modifier.height(12.dp))
+            NoticeCard(
+                icon = Icons.Outlined.Contactless,
+                title = "Aproxime o cartão",
+                description = "Encoste o cartão no verso do celular, perto da câmera, até a leitura terminar.",
+                accent = OrionEmerald
+            )
+            Spacer(Modifier.height(12.dp))
+            NoticeCard(
+                icon = Icons.Outlined.Password,
+                title = "Senha acima de R$ 200",
+                description = "Vendas a partir de R$ 200,00 pedem a senha do cartão no próprio celular.",
+                accent = OrionWarning
+            )
+            if (!nfcOn) {
+                Spacer(Modifier.height(12.dp))
+                NoticeCard(
+                    icon = Icons.Outlined.Nfc,
+                    title = "Ligue o NFC",
+                    description = "Sem NFC o celular não lê o cartão. Ative nas configurações do aparelho.",
+                    accent = OrionError,
+                    onClick = {
+                        context.startActivity(Intent(android.provider.Settings.ACTION_NFC_SETTINGS))
                     }
-                }
-                
-                Spacer(Modifier.height(40.dp))
+                )
             }
-        }
-    }
-}
-
-@Composable
-fun MenuButton(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    onClick: () -> Unit
-) {
-    Surface(
-        onClick = onClick,
-        color = OrionWhite,
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth(),
-        border = BorderStroke(1.dp, OrionBackground)
-    ) {
-        Row(
-            Modifier
-                .padding(20.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(OrionBlue.copy(alpha = 0.1f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, null, tint = OrionBlue, modifier = Modifier.size(24.dp))
-            }
-            
-            Spacer(Modifier.width(16.dp))
-            
-            Column(Modifier.weight(1f)) {
-                Text(title, color = OrionText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text(subtitle, color = OrionTextLight, fontSize = 13.sp)
-            }
-            
-            Icon(Icons.Default.ChevronRight, null, tint = OrionTextLight)
-        }
-    }
-}
-
-@Composable
-fun PlaceholderScreen(title: String) {
-    Box(Modifier.fillMaxSize().background(OrionBackground), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Default.Construction, null, modifier = Modifier.size(64.dp), tint = OrionTextLight)
-            Spacer(Modifier.height(16.dp))
-            Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = OrionText)
-            Text("Em desenvolvimento", color = OrionTextLight)
+            Spacer(Modifier.height(12.dp))
+            NoticeCard(
+                icon = Icons.AutoMirrored.Filled.ReceiptLong,
+                title = "Suas vendas",
+                description = "Veja aprovadas, negadas e o detalhe de cada transação.",
+                accent = OrionNavy,
+                onClick = onOpenHistory
+            )
+            Spacer(Modifier.height(28.dp))
         }
     }
 }

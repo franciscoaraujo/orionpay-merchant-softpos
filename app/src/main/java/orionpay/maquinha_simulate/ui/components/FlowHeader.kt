@@ -45,21 +45,22 @@ import orionpay.maquinha_simulate.ui.theme.*
 @Composable
 fun FlowHeader(currentStep: Int, totalSteps: Int, onBack: () -> Unit) {
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    // Faixa marinho sob a status bar com a barra de progresso esmeralda: emenda com o cabeçalho das etapas
     Column(
         Modifier
             .fillMaxWidth()
-            .background(OrionWhite)
-            .padding(top = statusBarHeight, bottom = 4.dp)
+            .background(OrionNavy)
+            .padding(top = statusBarHeight + 4.dp, start = 20.dp, end = 20.dp, bottom = 4.dp)
     ) {
         Row(
-            Modifier.fillMaxWidth().height(4.dp)
+            Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50))
         ) {
             val progress = (currentStep.toFloat() / totalSteps.toFloat()).coerceIn(0f, 1f)
             if (progress > 0f) {
-                Box(Modifier.fillMaxHeight().weight(progress).background(OrionBlue))
+                Box(Modifier.fillMaxHeight().weight(progress).background(OrionEmerald))
             }
             if (progress < 1f) {
-                Box(Modifier.fillMaxHeight().weight(1f - progress).background(Color(0xFFE2E8F0)))
+                Box(Modifier.fillMaxHeight().weight(1f - progress).background(OrionWhite.copy(alpha = 0.15f)))
             }
         }
     }

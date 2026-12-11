@@ -35,6 +35,7 @@ import orionpay.maquinha_simulate.domain.model.MerchantSummaryDomain
 import orionpay.maquinha_simulate.domain.model.MerchantTransactionDomain
 import orionpay.maquinha_simulate.infrastructure.auth.HttpTerminalAuthAdapter
 import orionpay.maquinha_simulate.infrastructure.network.HttpMerchantAdapter
+import orionpay.maquinha_simulate.ui.components.*
 import orionpay.maquinha_simulate.ui.theme.*
 
 @Composable
@@ -66,20 +67,25 @@ fun MerchantDashboard() {
         }
     }
 
+    // Entrar/sair de uma tela da Gestão também mostra o carregamento de página (a primeira exibição já é coberta
+    // pela troca de aba)
+    val pageLoader = LocalPageLoader.current
+    var firstSubScreen by remember { mutableStateOf(true) }
+    LaunchedEffect(currentSubScreen) {
+        if (firstSubScreen) firstSubScreen = false else pageLoader?.pulse()
+    }
+
     Crossfade(targetState = currentSubScreen, label = "merchant_nav") { screen ->
         when (screen) {
             "dashboard" -> {
-                if (isLoading) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = OrionBlue)
-                    }
-                } else {
+                Box(Modifier.fillMaxSize()) {
                     DashboardContent(
                         summary = summary,
                         merchant = merchantInfo,
                         recentTransactions = transactions,
                         onNavigate = { currentSubScreen = it }
                     )
+                    PageLoading(isLoading)
                 }
             }
             "transactions" -> MerchantTransactionsScreen(onBack = { currentSubScreen = "dashboard" })
@@ -105,20 +111,44 @@ private fun DashboardContent(
             .background(OrionBackground)
             .verticalScroll(rememberScrollState())
     ) {
-        DashboardHeader(merchant?.name)
-        
-        Spacer(modifier = Modifier.height(24.dp))
-        
+        Box {
+            DashboardHeader(merchant?.name, summary)
+            Row(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .offset(y = 44.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                CircleAction(Icons.Outlined.Bolt, "Antecipar", highlighted = true) { onNavigate("anticipation") }
+                CircleAction(Icons.Outlined.PointOfSale, "Terminais") { onNavigate("terminals") }
+                CircleAction(Icons.Outlined.ReceiptLong, "Vendas") { onNavigate("transactions") }
+                CircleAction(Icons.Outlined.SupportAgent, "Suporte") { onNavigate("support") }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(76.dp))
+
+        if ((summary?.availableBalance ?: 0.0) > 0.0) {
+            Box(Modifier.padding(horizontal = 24.dp)) {
+                NoticeCard(
+                    icon = Icons.Outlined.AccountBalanceWallet,
+                    title = "Saldo liberado",
+                    description = "Você tem dinheiro disponível para saque ou antecipação.",
+                    accent = OrionSuccess,
+                    onClick = { onNavigate("anticipation") }
+                )
+            }
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+
         QuickIndicators(summary)
-        
+
         Spacer(modifier = Modifier.height(24.dp))
-        
+
         VolumeChart(summary?.chartData ?: emptyList())
-        
-        Spacer(modifier = Modifier.height(32.dp))
-        
-        QuickActions(onNavigate)
-        
+
         Spacer(modifier = Modifier.height(32.dp))
         
         RecentTransactions(
@@ -131,47 +161,27 @@ private fun DashboardContent(
 }
 
 @Composable
-private fun DashboardHeader(merchantName: String?) {
-    Surface(
-        color = OrionBlue,
-        shape = RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp),
-        modifier = Modifier.fillMaxWidth()
+private fun DashboardHeader(merchantName: String?, summary: MerchantSummaryDomain?) {
+    val brl = remember { java.text.NumberFormat.getCurrencyInstance(Locale("pt", "BR")) }
+    val firstName = merchantName?.trim()?.split(" ")?.firstOrNull()?.lowercase()?.replaceFirstChar { it.titlecase() }
+    HeroHeader(
+        eyebrow = "Olá, ${firstName ?: "lojista"}",
+        title = "Gestão",
+        bottomSpace = 64.dp,
+        actions = { RoundIconAction(Icons.Outlined.Notifications, "Notificações") }
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 24.dp, end = 24.dp, top = 48.dp, bottom = 32.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    text = "Olá, ${merchantName?.split(" ")?.firstOrNull() ?: "Lojista"}",
-                    color = OrionWhite.copy(alpha = 0.8f),
-                    fontSize = 14.sp
-                )
-                Text(
-                    text = "Portal do Lojista",
-                    color = OrionWhite,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(OrionWhite.copy(alpha = 0.2f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Notifications,
-                    contentDescription = "Notificações",
-                    tint = OrionWhite,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
+        Spacer(Modifier.height(18.dp))
+        Text("Volume do mês (TPV)", color = OrionWhite.copy(alpha = 0.65f), fontSize = 13.sp)
+        Text(
+            brl.format(summary?.totalVolume ?: 0.0),
+            color = OrionWhite,
+            fontSize = 28.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HeroChip("Disponível ${brl.format(summary?.availableBalance ?: 0.0)}", dot = OrionSuccess)
+            HeroChip("${String.format(Locale.US, "%.0f", summary?.approvalRate ?: 0.0)}% aprovação")
         }
     }
 }
@@ -510,10 +520,10 @@ private fun RecentTransactions(
         transactions.take(6).forEach { tx ->
             TransactionItem(
                 brand = tx.brand,
-                amount = "R$ ${String.format(Locale.US, "%.2f", tx.amount)}",
+                amount = java.text.NumberFormat.getCurrencyInstance(Locale("pt", "BR")).format(tx.amount),
                 date = tx.date,
-                status = tx.status,
-                isError = !tx.isSuccess
+                status = orionpay.maquinha_simulate.domain.model.TxStatus.label(tx.status),
+                statusColor = statusColor(tx.status)
             )
         }
     }
@@ -525,7 +535,7 @@ private fun TransactionItem(
     amount: String,
     date: String,
     status: String,
-    isError: Boolean = false
+    statusColor: Color
 ) {
     Surface(
         modifier = Modifier
@@ -565,7 +575,7 @@ private fun TransactionItem(
                 Text(amount, color = OrionText, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text(
                     text = status,
-                    color = if (isError) OrionError else OrionSuccess,
+                    color = statusColor,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )

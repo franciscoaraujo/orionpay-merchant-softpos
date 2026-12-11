@@ -26,10 +26,11 @@ import kotlinx.coroutines.launch
 import orionpay.maquinha_simulate.domain.model.MerchantDomain
 import orionpay.maquinha_simulate.infrastructure.auth.HttpTerminalAuthAdapter
 import orionpay.maquinha_simulate.infrastructure.network.HttpMerchantAdapter
+import orionpay.maquinha_simulate.ui.components.*
 import orionpay.maquinha_simulate.ui.theme.*
 
 @Composable
-fun MerchantSettingsScreen(onBack: () -> Unit) {
+fun MerchantSettingsScreen(onBack: (() -> Unit)?) {
     val scope = rememberCoroutineScope()
     val merchantAdapter = remember { HttpMerchantAdapter() }
     val authAdapter = remember { HttpTerminalAuthAdapter() }
@@ -53,48 +54,47 @@ fun MerchantSettingsScreen(onBack: () -> Unit) {
             .fillMaxSize()
             .background(OrionBackground)
     ) {
-        // Header no estilo OrionBlue com cantos arredondados na base
-        Surface(
-            color = OrionBlue,
-            shape = RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 24.dp, top = 48.dp, bottom = 32.dp),
-                verticalAlignment = Alignment.CenterVertically
+        Box {
+            HeroHeader(title = "Ajustes", onBack = onBack, bottomSpace = 64.dp)
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .offset(y = 40.dp)
+                    .padding(horizontal = 20.dp)
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = OrionWhite)
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    "Configurações",
-                    color = OrionWhite,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                ProfileSection(merchantInfo)
             }
         }
 
         if (isLoading) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = OrionBlue)
+            Column {
+                Spacer(Modifier.height(48.dp))
+                OrionInlineLoading("Carregando seus dados...")
             }
         } else {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 24.dp)
+                    .padding(horizontal = 20.dp)
                     .verticalScroll(rememberScrollState())
             ) {
+                Spacer(modifier = Modifier.height(64.dp))
+
+                SettingsGroup("Conta") {
+                    SettingsItem(
+                        title = "Terminal",
+                        subtitle = "POS-ATACADO-01 · SoftPOS neste celular",
+                        icon = Icons.Default.PointOfSale
+                    )
+                    SettingsItem(
+                        title = "E-mail de acesso",
+                        subtitle = merchantInfo?.email?.ifBlank { null } ?: orionpay.maquinha_simulate.config.ApiConfig.AUTH_EMAIL,
+                        icon = Icons.Default.AlternateEmail
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(24.dp))
-                
-                ProfileSection(merchantInfo)
-                
-                Spacer(modifier = Modifier.height(32.dp))
-                
+
                 SettingsGroup("Segurança") {
                     SettingsItem(
                         title = "Login Biométrico",
@@ -163,8 +163,8 @@ private fun ProfileSection(merchant: MerchantDomain?) {
     Surface(
         color = OrionWhite,
         shape = RoundedCornerShape(24.dp),
-        modifier = Modifier.fillMaxWidth(),
-        border = BorderStroke(1.dp, OrionBackground)
+        shadowElevation = 6.dp,
+        modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier.padding(20.dp),
@@ -174,13 +174,14 @@ private fun ProfileSection(merchant: MerchantDomain?) {
                 modifier = Modifier
                     .size(60.dp)
                     .clip(CircleShape)
-                    .background(OrionBlue.copy(alpha = 0.1f)),
+                    .background(OrionSuccess),
                 contentAlignment = Alignment.Center
             ) {
                 val initials = if (!merchant?.name.isNullOrBlank()) {
-                    merchant!!.name.split(" ").take(2).mapNotNull { it.firstOrNull() }.joinToString("").uppercase()
+                    merchant!!.name.split(" ").filter { it.isNotBlank() }.take(2)
+                        .mapNotNull { it.firstOrNull() }.joinToString("").uppercase()
                 } else "OP"
-                Text(initials, color = OrionBlue, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(initials, color = OrionWhite, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             }
             
             Spacer(modifier = Modifier.width(16.dp))
@@ -205,18 +206,11 @@ private fun ProfileSection(merchant: MerchantDomain?) {
 @Composable
 private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column {
-        Text(
-            text = title,
-            color = OrionTextLight,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(start = 4.dp, bottom = 12.dp)
-        )
+        SectionLabel(title)
         Surface(
             color = OrionWhite,
             shape = RoundedCornerShape(24.dp),
-            modifier = Modifier.fillMaxWidth(),
-            border = BorderStroke(1.dp, OrionBackground)
+            modifier = Modifier.fillMaxWidth()
         ) {
             Column {
                 content()
@@ -240,16 +234,8 @@ private fun SettingsItem(
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(OrionBackground),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(icon, null, tint = OrionBlue, modifier = Modifier.size(20.dp))
-        }
-        
+        TonalIcon(icon, OrionBlue, size = 40.dp)
+
         Spacer(modifier = Modifier.width(16.dp))
         
         Column(modifier = Modifier.weight(1f)) {

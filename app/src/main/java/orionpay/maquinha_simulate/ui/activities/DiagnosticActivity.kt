@@ -173,7 +173,7 @@ fun DiagnosticScreen(onBack: () -> Unit) {
                         colors = ButtonDefaults.buttonColors(containerColor = OrionBlue)
                     ) {
                         if (pingState == "testando") {
-                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            orionpay.maquinha_simulate.ui.components.OrionButtonSpinner(size = 16.dp)
                             Spacer(Modifier.width(8.dp))
                         }
                         Text("Testar conexão", color = OrionWhite, fontSize = 14.sp)
@@ -310,7 +310,7 @@ fun DiagnosticScreen(onBack: () -> Unit) {
                     )
                 ) {
                     if (txLoading) {
-                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        orionpay.maquinha_simulate.ui.components.OrionButtonSpinner(size = 18.dp)
                         Spacer(Modifier.width(8.dp))
                     }
                     Text(

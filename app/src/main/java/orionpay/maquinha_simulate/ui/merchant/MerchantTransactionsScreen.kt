@@ -24,19 +24,35 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import orionpay.maquinha_simulate.domain.model.MerchantTransactionDomain
+import orionpay.maquinha_simulate.domain.model.TxStatus
 import orionpay.maquinha_simulate.infrastructure.auth.HttpTerminalAuthAdapter
 import orionpay.maquinha_simulate.infrastructure.network.HttpMerchantAdapter
+import orionpay.maquinha_simulate.ui.components.*
 import orionpay.maquinha_simulate.ui.theme.*
 
 @Composable
-fun MerchantTransactionsScreen(onBack: () -> Unit) {
+fun MerchantTransactionsScreen(onBack: (() -> Unit)?) {
     val scope = rememberCoroutineScope()
     val merchantAdapter = remember { HttpMerchantAdapter() }
     val authAdapter = remember { HttpTerminalAuthAdapter() }
-    
+
     var transactions by remember { mutableStateOf<List<MerchantTransactionDomain>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var selectedTransaction by remember { mutableStateOf<MerchantTransactionDomain?>(null) }
+    var filter by remember { mutableIntStateOf(0) }
+    var query by remember { mutableStateOf("") }
+
+    val visible = transactions.filter { tx ->
+        val byStatus = when (filter) {
+            1 -> TxStatus.tone(tx.status) == TxStatus.Tone.APPROVED
+            2 -> TxStatus.tone(tx.status) == TxStatus.Tone.FAILED
+            else -> true
+        }
+        val q = query.trim()
+        byStatus && (q.isEmpty() || listOf(tx.brand, tx.nsu, tx.authCode, tx.lastFour, tx.status, TxStatus.label(tx.status), tx.productType)
+            .any { it.contains(q, ignoreCase = true) } ||
+            String.format(java.util.Locale.US, "%.2f", tx.amount).contains(q.replace(',', '.')))
+    }
 
     LaunchedEffect(Unit) {
         scope.launch {
@@ -54,77 +70,57 @@ fun MerchantTransactionsScreen(onBack: () -> Unit) {
             .fillMaxSize()
             .background(OrionBackground)
     ) {
-        Surface(
-            color = OrionBlue,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)
+        val approved = transactions.filter { it.isSuccess }
+        HeroHeader(
+            title = "Histórico",
+            onBack = onBack,
+            actions = { RoundIconAction(Icons.Default.FilterList, "Filtrar") { filter = (filter + 1) % 3 } }
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 48.dp, bottom = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = OrionWhite)
-                }
-                Text(
-                    "Transações",
-                    color = OrionWhite,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
+            Spacer(Modifier.height(16.dp))
+            Text("Vendas aprovadas", color = OrionWhite.copy(alpha = 0.65f), fontSize = 13.sp)
+            Text(
+                java.text.NumberFormat.getCurrencyInstance(java.util.Locale("pt", "BR")).format(approved.sumOf { it.amount }),
+                color = OrionWhite,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HeroChip("${approved.size} aprovadas", dot = OrionSuccess)
+                HeroChip(
+                    "${transactions.count { TxStatus.tone(it.status) == TxStatus.Tone.FAILED }} negadas",
+                    dot = OrionError
                 )
-                IconButton(onClick = { /* Filtro */ }) {
-                    Icon(Icons.Default.FilterList, null, tint = OrionWhite)
-                }
             }
         }
 
+        Column(Modifier.padding(horizontal = 20.dp)) {
+            Spacer(Modifier.height(20.dp))
+            SegmentedPills(listOf("Todas", "Aprovadas", "Negadas"), filter, { filter = it })
+            Spacer(Modifier.height(12.dp))
+            SearchPill(query, { query = it }, "Buscar por NSU, bandeira, valor...")
+            Spacer(Modifier.height(16.dp))
+        }
+
         if (isLoading) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = OrionBlue)
+            OrionInlineLoading("Carregando vendas...")
+        } else if (visible.isEmpty()) {
+            Column(
+                Modifier.fillMaxWidth().padding(top = 48.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                TonalIcon(Icons.Default.Search, OrionTextLight, size = 56.dp)
+                Spacer(Modifier.height(12.dp))
+                Text("Nenhuma venda encontrada", color = OrionText, fontWeight = FontWeight.Bold)
+                Text("Ajuste o filtro ou a busca", color = OrionTextLight, fontSize = 13.sp)
             }
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 24.dp)
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp)
             ) {
-                item {
-                    Spacer(modifier = Modifier.height(24.dp))
-                    // Gráfico de Volume nas Transações (Paridade com Web)
-                    val chartData = transactions.take(10).map { it.amount }.reversed()
-                    if (chartData.isNotEmpty()) {
-                        TransactionVolumeChart(chartData)
-                        Spacer(modifier = Modifier.height(24.dp))
-                    }
-                }
-
-                item {
-                    OutlinedTextField(
-                        value = "",
-                        onValueChange = {},
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp),
-                        placeholder = { Text("Buscar transação...", color = OrionTextLight) },
-                        leadingIcon = { Icon(Icons.Default.Search, null, tint = OrionTextLight) },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = OrionBlue,
-                            unfocusedBorderColor = OrionWhite,
-                            focusedContainerColor = OrionWhite,
-                            unfocusedContainerColor = OrionWhite,
-                            cursorColor = OrionBlue
-                        ),
-                        shape = RoundedCornerShape(12.dp)
-                    )
-                    Spacer(modifier = Modifier.height(24.dp))
-                }
-
-                items(transactions) { tx ->
-                    Box(modifier = Modifier.padding(horizontal = 24.dp)) {
-                        TransactionCard(tx, onClick = { selectedTransaction = tx })
-                    }
+                items(visible) { tx ->
+                    TransactionCard(tx, onClick = { selectedTransaction = tx })
                 }
             }
         }
@@ -138,6 +134,13 @@ fun MerchantTransactionsScreen(onBack: () -> Unit) {
     }
 }
 
+/** Verde = aprovada, âmbar = pendente, vermelho = recusada/cancelada/estornada. */
+fun statusColor(status: String): Color = when (TxStatus.tone(status)) {
+    TxStatus.Tone.APPROVED -> OrionSuccess
+    TxStatus.Tone.PENDING -> OrionWarning
+    TxStatus.Tone.FAILED -> OrionError
+}
+
 @Composable
 fun TransactionCard(tx: MerchantTransactionDomain, onClick: () -> Unit) {
     Surface(
@@ -146,41 +149,43 @@ fun TransactionCard(tx: MerchantTransactionDomain, onClick: () -> Unit) {
             .padding(bottom = 12.dp)
             .clickable { onClick() },
         color = OrionWhite,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, OrionBackground)
+        shape = RoundedCornerShape(20.dp)
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(OrionBackground),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (tx.brand == "VISA") Icons.Default.CreditCard else Icons.Default.AddCard,
-                    contentDescription = null,
-                    tint = OrionBlue,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
+            val c = statusColor(tx.status)
+            TonalIcon(
+                if (tx.brand == "VISA") Icons.Default.CreditCard else Icons.Default.AddCard,
+                c
+            )
 
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.width(14.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(tx.brand, color = OrionText, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(
+                    listOf(tx.brand, tx.lastFour.takeIf { it.isNotBlank() }?.let { "•••• $it" })
+                        .filterNotNull().joinToString("  "),
+                    color = OrionText, fontWeight = FontWeight.Bold, fontSize = 15.sp
+                )
                 Text(tx.date, color = OrionTextLight, fontSize = 12.sp)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("R$ ${String.format(java.util.Locale.US, "%.2f", tx.amount)}", color = OrionText, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Text(
-                    text = tx.status,
-                    color = if (tx.isSuccess) OrionSuccess else OrionError,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
+                    java.text.NumberFormat.getCurrencyInstance(java.util.Locale("pt", "BR")).format(tx.amount),
+                    color = OrionText, fontWeight = FontWeight.Bold, fontSize = 15.sp
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = TxStatus.label(tx.status),
+                    color = c,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(c.copy(alpha = 0.12f))
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
                 )
             }
         }
@@ -210,7 +215,7 @@ fun TransactionDetailDialog(tx: MerchantTransactionDomain, onDismiss: () -> Unit
                 HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = OrionBackground)
                 DetailRow("Valor Bruto", "R$ ${String.format(java.util.Locale.US, "%.2f", tx.amount)}")
                 DetailRow("Valor Líquido", "R$ ${String.format(java.util.Locale.US, "%.2f", tx.netAmount)}")
-                DetailRow("Status", tx.status, color = if (tx.isSuccess) OrionSuccess else OrionError)
+                DetailRow("Status", TxStatus.label(tx.status), color = statusColor(tx.status))
             }
         },
         containerColor = OrionWhite,

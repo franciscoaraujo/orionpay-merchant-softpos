@@ -53,7 +53,7 @@ fun StepPixQrCode(
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Fit
                     )
-                } ?: CircularProgressIndicator(color = OrionBlue)
+                } ?: OrionInlineLoading("Gerando QR Code...")
             }
         }
 

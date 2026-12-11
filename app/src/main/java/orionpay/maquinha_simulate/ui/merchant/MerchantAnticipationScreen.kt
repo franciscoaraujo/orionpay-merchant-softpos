@@ -92,33 +92,10 @@ fun MerchantAnticipationScreen(onBack: () -> Unit) {
             .fillMaxSize()
             .background(OrionBackground)
     ) {
-        Surface(
-            color = OrionBlue,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = 48.dp, bottom = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = OrionWhite)
-                }
-                Text(
-                    "Antecipação",
-                    color = OrionWhite,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
+        orionpay.maquinha_simulate.ui.components.HeroHeader(title = "Antecipação", onBack = onBack)
 
         if (isLoading) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = OrionBlue)
-            }
+            orionpay.maquinha_simulate.ui.components.OrionInlineLoading("Calculando antecipação...")
         } else {
             Column(
                 modifier = Modifier
@@ -233,11 +210,11 @@ fun MerchantAnticipationScreen(onBack: () -> Unit) {
                     },
                     modifier = Modifier.fillMaxWidth().height(56.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = OrionSuccess),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(50),
                     enabled = !isConfirming && amountToAnticipate > 0 && amountToAnticipate <= totalAvailable
                 ) {
                     if (isConfirming) {
-                        CircularProgressIndicator(color = OrionWhite, modifier = Modifier.size(24.dp))
+                        orionpay.maquinha_simulate.ui.components.OrionButtonSpinner(size = 24.dp)
                     } else {
                         Text("CONFIRMAR ANTECIPAÇÃO", fontWeight = FontWeight.Bold)
                     }
